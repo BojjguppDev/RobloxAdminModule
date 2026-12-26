@@ -161,7 +161,7 @@ local function FindCommand(name: string): string?
 end
 
 function admin.Parse(message: string): (string?, {string}?)
-	message = message:gsub("^%s*/[eE]%s+", "") -- ignore a leading /e
+	message = message:gsub("^%s*/[eE]%s+", "") -- idk how but this is the /e ignore
 
 	if message:sub(1, #admin.Prefix) ~= admin.Prefix then
 		return nil, nil
@@ -182,7 +182,6 @@ function admin.Parse(message: string): (string?, {string}?)
 	local args = {}
 
 	if argCount > 0 then
-		-- Every arg except the last gets one word
 		for i = 1, math.min(argCount - 1, #words) do
 			args[i] = words[i]
 		end
