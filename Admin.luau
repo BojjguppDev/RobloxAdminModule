@@ -1,12 +1,15 @@
+-- SERVICES
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local Debris = game:GetService("Debris")	
 
 local admin = {}
 admin.Admins = {496861222}
-admin.Prefix = ":"
+admin.Prefix = ":" -- What to put before the command
 
-local BanStore = DataStoreService:GetDataStore("AdminBans")
+local BanStore = DataStoreService:GetDataStore("AdminBans") -- For Player Babs
 
+-- Gets the user Id from their name
 local function GetUserId(name: string): number?
 	local success, result = pcall(Players.GetUserIdFromNameAsync, Players, name)
 	if success then
@@ -15,11 +18,13 @@ local function GetUserId(name: string): number?
 	return nil
 end
 
+-- checks for players humanoid and if there is it returns it
 local function GetHumanoid(player: Player): Humanoid?
 	local character = player.Character
 	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
+-- Gets the player object from the players name also checks for keywords like all
 local function GetPlayersFromString(name: string, executor: Player): {Player}
 	local lowered = name:lower()
 
@@ -46,10 +51,12 @@ local function GetPlayersFromString(name: string, executor: Player): {Player}
 	return {}
 end
 
+--looks at admin table and returns if the user is an admin
 function admin.IsAdmin(player: Player): boolean
 	return table.find(admin.Admins, player.UserId) ~= nil
 end
 
+--Adds player to the ban data store
 local function BanUser(userId: number, reason: string, bannedBy: Player): boolean
 	local success = pcall(function()
 		BanStore:SetAsync(tostring(userId), {
@@ -61,6 +68,7 @@ local function BanUser(userId: number, reason: string, bannedBy: Player): boolea
 	return success
 end
 
+--Checks if player is in ban data store and removes them
 local function UnbanUser(userId: number): boolean
 	local success = pcall(function()
 		BanStore:RemoveAsync(tostring(userId))
@@ -68,6 +76,7 @@ local function UnbanUser(userId: number): boolean
 	return success
 end
 
+--Checks if player is banned
 local function CheckBan(player: Player)
 	local success, data = pcall(function()
 		return BanStore:GetAsync(tostring(player.UserId))
@@ -78,8 +87,9 @@ local function CheckBan(player: Player)
 	end
 end
 
+-- all of the commands functions
 admin.Commands = {
-	Kill = function(Args: {string}, Executor: Player)
+	Kill = function(Args: {string}, Executor: Player)-- takes 1 arg and checks if they are able to be killed
 		if not Args[1] then return end
 
 		for _, target in GetPlayersFromString(Args[1], Executor) do
@@ -90,7 +100,7 @@ admin.Commands = {
 		end
 	end,
 
-	Kick = function(Args: {string}, Executor: Player)
+	Kick = function(Args: {string}, Executor: Player)-- take 1 arg and an optional second and kicks them
 		if not Args[1] then return end
 
 		for _, target in GetPlayersFromString(Args[1], Executor) do
@@ -98,7 +108,7 @@ admin.Commands = {
 		end
 	end,
 
-	Ban = function(Args: {string}, Executor: Player)
+	Ban = function(Args: {string}, Executor: Player)-- Takes 2 args and checks for the user and kicks them if they are online and if not just adds them to the data store
 		if not Args[1] then return end
 
 		local userId = GetUserId(Args[1])
@@ -106,7 +116,7 @@ admin.Commands = {
 			warn("Ban: no Roblox user named " .. Args[1])
 			return
 		end
-		
+
 		if table.find(admin.Admins, userId) then return end
 
 		local reason = Args[2] or "No reason given"
@@ -118,7 +128,7 @@ admin.Commands = {
 		end
 	end,
 
-	Unban = function(Args: {string}, Executor: Player)
+	Unban = function(Args: {string}, Executor: Player)-- checks for user and unbans
 		if not Args[1] then return end
 
 		local userId = GetUserId(Args[1])
@@ -127,7 +137,7 @@ admin.Commands = {
 		end
 	end,
 
-	Bring = function(Args: {string}, Executor: Player)
+	Bring = function(Args: {string}, Executor: Player) -- takes another player and tps them to the executors location
 		if not Args[1] then return end
 
 		local character = Executor.Character
@@ -141,16 +151,52 @@ admin.Commands = {
 			end
 		end
 	end,
+	
+	To = function(Args: {string}, Executor: Player) -- moves the executor to the location of the selected player
+		if not Args[1] then return end
+		
+		local character = Executor.Character
+		if not character then return end
+
+		for _, target in GetPlayersFromString(Args[1], Executor) do
+			if target ~= Executor and target.Character then
+				character:PivotTo(target.Character:GetPivot())
+			end
+		end
+	end,
+	
+	Explode = function(Args: {string}, Executor: Player) -- Creates an explosion at the selected players location
+		if not Args[1] then return end
+
+		for _, target in GetPlayersFromString(Args[1], Executor) do
+			local character = target.Character
+			if not character then continue end
+
+			local explosion = Instance.new("Explosion")
+			explosion.Position = character:GetPivot().Position
+			explosion.BlastRadius = 10
+			explosion.BlastPressure = 500000
+			explosion.DestroyJointRadiusPercent = 1
+			explosion.ExplosionType = Enum.ExplosionType.NoCraters
+			explosion.Parent = workspace
+
+			Debris:AddItem(explosion, 3)
+		end
+	end,
 }
 
+-- all info for when parsing the command like the name and how many arguments are expected
 admin.CommandInfo = {
 	Kill = { Name = "Kill", ArgCount = 1 },
 	Kick = { Name = "Kick", ArgCount = 2 },
 	Ban = { Name = "Ban", ArgCount = 2 },
 	Unban = { Name = "Unban", ArgCount = 1 },
 	Bring = { Name = "Bring", ArgCount = 1 },
+	To = { Name = "To", ArgCount = 1},
+	Explode = { Name = "Explode", ArgCount = 1 },
 }
 
+--searches the command info table for a certain command
 local function FindCommand(name: string): string?
 	for commandName in admin.CommandInfo do
 		if commandName:lower() == name:lower() then
@@ -160,6 +206,7 @@ local function FindCommand(name: string): string?
 	return nil
 end
 
+--Checks for prefix removes it and sees what command it is then seperates the string accordingly 
 function admin.Parse(message: string): (string?, {string}?)
 	message = message:gsub("^%s*/[eE]%s+", "") -- idk how but this is the /e ignore
 
@@ -194,6 +241,7 @@ function admin.Parse(message: string): (string?, {string}?)
 	return commandName, args
 end
 
+--checks if executor is an admin and parses command and runs it
 function admin.Run(player: Player, message: string)
 	if not admin.IsAdmin(player) then return end
 
@@ -206,6 +254,7 @@ function admin.Run(player: Player, message: string)
 	end
 end
 
+--starts all services
 function admin.Start()
 	local function setup(player: Player)
 		task.spawn(CheckBan, player)
